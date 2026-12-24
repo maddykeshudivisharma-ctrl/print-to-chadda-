@@ -146,4 +146,5 @@ object ShopInfo {
     const val ADDRESS_FULL = "285, Rajendra Nagar, Shyam Park Main, Mohan Nagar, Sahibabad, Ghaziabad, Uttar Pradesh 201005"
     const val HOURS = "Open Daily • 9:00 AM – 9:30 PM"
     const val MAPS_QUERY = "Chadda Photostate 285 Rajendra Nagar Shyam Park Main Mohan Nagar Sahibabad Ghaziabad Uttar Pradesh 201005"
+    const val APP_SHARE_URL = "https://ais-pre-ugzqqj4l2ajlzru4ciqi2p-711742711851.asia-northeast1.run.app"
 }

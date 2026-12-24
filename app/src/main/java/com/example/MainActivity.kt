@@ -9,13 +9,21 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
@@ -26,10 +34,14 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,17 +55,25 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -105,9 +125,21 @@ fun PrintToChaddaApp(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var showQrDialog by remember { mutableStateOf(false) }
 
     val showMessage: (String) -> Unit = { msg ->
         scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
+
+    val handleCopyAppLink: () -> Unit = {
+        IntentHelper.copyToClipboard(context, "Print to Chadda Link", ShopInfo.APP_SHARE_URL)
+        showMessage("App link copied to clipboard")
+    }
+
+    val handleShareAppLink: () -> Unit = {
+        if (!IntentHelper.shareAppLink(context)) {
+            showMessage("Unable to open share sheet on this device.")
+        }
     }
 
     // Back handler returns from secondary tabs to Home
@@ -200,6 +232,16 @@ fun PrintToChaddaApp(
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = { showQrDialog = true },
+                            modifier = Modifier.testTag("top_bar_qr_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.QrCode2,
+                                contentDescription = "Show app QR code",
+                                tint = DeepNavy
+                            )
+                        }
                         IconButton(
                             onClick = { viewModel.setCartSheetVisible(true) },
                             modifier = Modifier.testTag("top_bar_cart_button")
@@ -355,6 +397,8 @@ fun PrintToChaddaApp(
                                 onCallClick = handleCall,
                                 onWhatsAppClick = handleQuickWhatsApp,
                                 onDirectionsClick = handleDirections,
+                                onCopyAppLink = handleCopyAppLink,
+                                onShareAppLink = handleShareAppLink,
                                 onOpenCatalogCategory = { category -> viewModel.openCatalogCategory(category) }
                             )
                             AppTab.CHADDA_AI -> ChaddaAiScreen(
@@ -371,6 +415,71 @@ fun PrintToChaddaApp(
                 }
             }
         }
+    }
+
+    if (showQrDialog) {
+        AlertDialog(
+            onDismissRequest = { showQrDialog = false },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = "Scan to Open Print to Chadda",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = DeepNavy
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, ElectricCyanSoft)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_app_qr_code),
+                            contentDescription = "Scannable QR code for Print to Chadda",
+                            modifier = Modifier
+                                .size(220.dp)
+                                .padding(6.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = ShopInfo.APP_SHARE_URL,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MutedText,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { handleCopyAppLink() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Copy Link", color = ElectricCyanDark)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showQrDialog = false
+                        handleShareAppLink()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DeepNavy,
+                        contentColor = SurfaceWhite
+                    )
+                ) {
+                    Text("Share")
+                }
+            }
+        )
     }
 
     if (state.isCartSheetVisible) {

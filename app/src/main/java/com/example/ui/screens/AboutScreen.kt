@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Whatsapp
@@ -40,10 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.PrintCategory
 import com.example.model.ShopInfo
 import com.example.ui.components.BrandGradientTitle
@@ -71,6 +79,8 @@ fun AboutScreen(
     onCallClick: () -> Unit,
     onWhatsAppClick: () -> Unit,
     onDirectionsClick: () -> Unit,
+    onCopyAppLink: () -> Unit,
+    onShareAppLink: () -> Unit,
     onOpenCatalogCategory: (PrintCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -291,6 +301,122 @@ fun AboutScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("WhatsApp")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Scan QR Code to Share App
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, SubtleBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(VibrantMagentaSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.QrCode2,
+                                    contentDescription = "App QR Code",
+                                    tint = VibrantMagenta
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Scan & Share App QR",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = DeepNavy
+                                )
+                                Text(
+                                    text = "Customers can scan this to open Print to Chadda",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MutedText
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.5.dp, ElectricCyan.copy(alpha = 0.45f)),
+                            shadowElevation = 2.dp
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_app_qr_code),
+                                contentDescription = "Scannable QR code for Print to Chadda app link",
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .padding(8.dp)
+                                    .testTag("app_qr_code_image"),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+
+                        Text(
+                            text = ShopInfo.APP_SHARE_URL,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MutedText,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onCopyAppLink,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("about_copy_link_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, ElectricCyan)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = null,
+                                    tint = ElectricCyanDark,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Copy Link", color = ElectricCyanDark)
+                            }
+                            Button(
+                                onClick = onShareAppLink,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("about_share_app_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = DeepNavy,
+                                    contentColor = SurfaceWhite
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Share App")
                             }
                         }
                     }

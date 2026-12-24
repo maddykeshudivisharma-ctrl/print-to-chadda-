@@ -50,6 +50,20 @@ object IntentHelper {
         clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
+    fun shareAppLink(context: Context): Boolean = runCatching {
+        val shareText = "Check out ${ShopInfo.APP_TITLE} (${ShopInfo.BUSINESS_NAME}) for Photostat, Document Printing, Photo Frames, Lamination & Binding:\n${ShopInfo.APP_SHARE_URL}"
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, ShopInfo.APP_TITLE)
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        val chooser = Intent.createChooser(sendIntent, "Share ${ShopInfo.APP_TITLE}").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+        true
+    }.getOrDefault(false)
+
     fun readFileMetadata(context: Context, uri: Uri, forceImage: Boolean = false): UploadedFileInfo {
         var displayName = "Selected file"
         var sizeBytes: Long? = null
