@@ -1,0 +1,6 @@
+{
+  "name": "Print to Chadda",
+  "description": "Photostat, document printing, photo framing, lamination, binding, and instant quote app for Chadda Photostate in Ghaziabad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
