@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddShoppingCart
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ElectricBolt
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Whatsapp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +61,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.PrintCatalogRepository
 import com.example.data.QuoteEngine
+import com.example.model.CustomSizeUnit
 import com.example.model.FulfillmentMode
 import com.example.model.OrderConfigState
 import com.example.model.PrintCategory
@@ -81,6 +88,7 @@ import com.example.model.QuoteBreakdown
 import com.example.model.UploadedFileInfo
 import com.example.ui.components.CmykAccentBar
 import com.example.ui.components.CmykBorderCard
+import com.example.ui.components.PhotoEditorDialog
 import com.example.ui.components.categoryIcon
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.ElectricCyan
@@ -99,6 +107,9 @@ import com.example.ui.theme.VibrantMagentaDark
 import com.example.ui.theme.VibrantMagentaSoft
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.IntentHelper
+import com.example.util.PrintSizePreset
+import android.net.Uri
+import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -109,6 +120,11 @@ fun OrderBuilderScreen(
     onSelectCategoryFilter: (PrintCategory?) -> Unit,
     onSelectService: (PrintService) -> Unit,
     onSelectSize: (String) -> Unit,
+    onSetUseCustomSize: (Boolean) -> Unit,
+    onUpdateCustomWidth: (String) -> Unit,
+    onUpdateCustomHeight: (String) -> Unit,
+    onSetCustomSizeUnit: (CustomSizeUnit) -> Unit,
+    onApplyCustomSizeFromEditor: (String, String, CustomSizeUnit) -> Unit,
     onSelectMaterial: (String) -> Unit,
     onSelectColorMode: (String) -> Unit,
     onSetDoubleSided: (Boolean) -> Unit,
@@ -124,10 +140,51 @@ fun OrderBuilderScreen(
     onAddToCart: () -> Unit,
     onCopyQuote: () -> Unit,
     onOrderWhatsApp: () -> Unit,
+    onSendFileWhatsApp: () -> Unit,
     onCallClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var showPhotoEditor by remember { mutableStateOf(false) }
+
+    // Zero-permission Camera capture using system Camera app + FileProvider
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        val file = pendingCameraFile
+        if (success && uri != null && file != null) {
+            cameraError = null
+            onSetUploadedFile(
+                UploadedFileInfo(
+                    uri = uri,
+                    displayName = file.name,
+                    mimeType = "image/jpeg",
+                    sizeBytes = file.length(),
+                    isImage = true
+                )
+            )
+        }
+    }
+
+    val launchCamera: () -> Unit = {
+        val created = IntentHelper.createCameraImageUri(context)
+        if (created == null) {
+            cameraError = "Unable to prepare camera storage."
+        } else {
+            pendingCameraUri = created.first
+            pendingCameraFile = created.second
+            cameraError = null
+            runCatching {
+                cameraLauncher.launch(created.first)
+            }.onFailure {
+                cameraError = "No camera app available on this device."
+            }
+        }
+    }
 
     // Zero-permission Photo Picker for images (Google Play compliant)
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -199,16 +256,45 @@ fun OrderBuilderScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Upload print photo, PDF, Word, PPT or artwork",
+                                    text = "Snap a photo, pick from gallery, or attach a PDF",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = DeepNavy
                                 )
                                 Text(
-                                    text = "Zero-permission picker • Previewed securely on your device",
+                                    text = "Send directly to Chadda Photostate on WhatsApp to print",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MutedText
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
+                                Button(
+                                    onClick = launchCamera,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 50.dp)
+                                        .testTag("open_camera_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = VibrantMagenta,
+                                        contentColor = SurfaceWhite
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CameraAlt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Click Photo with Camera")
+                                }
+                                if (!cameraError.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = cameraError.orEmpty(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VibrantMagentaDark
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -233,7 +319,7 @@ fun OrderBuilderScreen(
                                             tint = ElectricCyanDark
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Photo", color = ElectricCyanDark)
+                                        Text("Gallery", color = ElectricCyanDark)
                                     }
                                     Button(
                                         onClick = {
@@ -335,6 +421,81 @@ fun OrderBuilderScreen(
                                         tint = VibrantMagenta,
                                         modifier = Modifier.size(20.dp)
                                     )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp)
+                                    .padding(bottom = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (file.isImage) {
+                                    Button(
+                                        onClick = { showPhotoEditor = true },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("edit_size_photo_button"),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = DeepNavy,
+                                            contentColor = SurfaceWhite
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Tune,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Edit & Size", maxLines = 1)
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = launchCamera,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("retake_camera_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, ElectricCyan)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CameraAlt,
+                                        contentDescription = null,
+                                        tint = ElectricCyanDark,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text("Retake", color = ElectricCyanDark, maxLines = 1)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp)
+                                    .padding(bottom = 10.dp)
+                            ) {
+                                Button(
+                                    onClick = onSendFileWhatsApp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("send_photo_whatsapp_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = WhatsAppGreen,
+                                        contentColor = SurfaceWhite
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Whatsapp,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Send This File to Print on WhatsApp")
                                 }
                             }
                         }
@@ -503,9 +664,140 @@ fun OrderBuilderScreen(
                         activeService.sizes.forEach { option ->
                             OptionChip(
                                 label = option.label,
-                                selected = orderConfig.selectedSize == option.label,
+                                selected = !orderConfig.useCustomSize && orderConfig.selectedSize == option.label,
                                 onClick = { onSelectSize(option.label) }
                             )
+                        }
+                        FilterChip(
+                            selected = orderConfig.useCustomSize,
+                            onClick = { onSetUseCustomSize(!orderConfig.useCustomSize) },
+                            label = { Text("Custom Size") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("custom_size_toggle_chip"),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = VibrantMagentaSoft,
+                                selectedLabelColor = VibrantMagentaDark,
+                                selectedLeadingIconColor = VibrantMagentaDark,
+                                containerColor = SurfaceWhite,
+                                labelColor = DeepNavy
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = orderConfig.useCustomSize,
+                                borderColor = SubtleBorder,
+                                selectedBorderColor = VibrantMagenta
+                            )
+                        )
+                    }
+
+                    // Inline Custom Size Panel
+                    AnimatedVisibility(visible = orderConfig.useCustomSize) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .testTag("order_custom_size_panel"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = ElectricCyanSoft.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.55f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Custom Size Panel (Enter Anything)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = DeepNavy
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = orderConfig.customWidthText,
+                                        onValueChange = onUpdateCustomWidth,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("order_custom_width_input"),
+                                        label = { Text("Width") },
+                                        placeholder = { Text("e.g. 8") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = SurfaceWhite,
+                                            unfocusedContainerColor = SurfaceWhite,
+                                            focusedBorderColor = ElectricCyan
+                                        )
+                                    )
+                                    Text(
+                                        text = "×",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = DeepNavy
+                                    )
+                                    OutlinedTextField(
+                                        value = orderConfig.customHeightText,
+                                        onValueChange = onUpdateCustomHeight,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("order_custom_height_input"),
+                                        label = { Text("Height") },
+                                        placeholder = { Text("e.g. 12") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = SurfaceWhite,
+                                            unfocusedContainerColor = SurfaceWhite,
+                                            focusedBorderColor = ElectricCyan
+                                        )
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    CustomSizeUnit.entries.forEach { unit ->
+                                        val selected = orderConfig.customSizeUnit == unit
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { onSetCustomSizeUnit(unit) },
+                                            label = { Text(unit.symbol) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("order_unit_${unit.symbol}"),
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = DeepNavy,
+                                                selectedLabelColor = SurfaceWhite,
+                                                containerColor = SurfaceWhite
+                                            )
+                                        )
+                                    }
+                                }
+                                val wVal = orderConfig.customWidthText.toFloatOrNull()
+                                val hVal = orderConfig.customHeightText.toFloatOrNull()
+                                if (wVal != null && hVal != null && wVal > 0f && hVal > 0f) {
+                                    val wIn = wVal * orderConfig.customSizeUnit.toInches
+                                    val hIn = hVal * orderConfig.customSizeUnit.toInches
+                                    val areaText = String.format("%.1f", wIn * hIn)
+                                    Text(
+                                        text = "Selected: ${orderConfig.customWidthText} × ${orderConfig.customHeightText} ${orderConfig.customSizeUnit.symbol} (approx. $areaText sq.in • live quote updated)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ElectricCyanDark
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -940,6 +1232,25 @@ fun OrderBuilderScreen(
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+    }
+
+    val attachedImage = orderConfig.uploadedFile
+    if (showPhotoEditor && attachedImage != null && attachedImage.isImage) {
+        PhotoEditorDialog(
+            sourceUri = attachedImage.uri,
+            initialSizePreset = if (orderConfig.useCustomSize) PrintSizePreset.CUSTOM else PrintSizePreset.ORIGINAL,
+            initialCustomWidth = orderConfig.customWidthText.ifBlank { "6" },
+            initialCustomHeight = orderConfig.customHeightText.ifBlank { "8" },
+            initialCustomUnit = orderConfig.customSizeUnit,
+            onDismiss = { showPhotoEditor = false },
+            onApply = { editedFile, preset, customW, customH, customU ->
+                showPhotoEditor = false
+                onSetUploadedFile(editedFile)
+                if (preset == PrintSizePreset.CUSTOM && !customW.isNullOrBlank() && !customH.isNullOrBlank() && customU != null) {
+                    onApplyCustomSizeFromEditor(customW, customH, customU)
+                }
+            }
+        )
     }
 }
 

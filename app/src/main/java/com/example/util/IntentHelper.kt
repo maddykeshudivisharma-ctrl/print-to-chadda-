@@ -6,9 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
 import com.example.model.ShopInfo
 import com.example.model.UploadedFileInfo
+import java.io.File
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 object IntentHelper {
@@ -61,6 +66,44 @@ object IntentHelper {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
+        true
+    }.getOrDefault(false)
+
+    fun createCameraImageUri(context: Context): Pair<Uri, File>? = runCatching {
+        val dir = File(context.cacheDir, "camera_captures").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val file = File(dir, "print_capture_$stamp.jpg")
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        uri to file
+    }.getOrNull()
+
+    fun shareFileAndQuote(context: Context, fileInfo: UploadedFileInfo, message: String): Boolean = runCatching {
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = fileInfo.mimeType ?: if (fileInfo.isImage) "image/*" else "*/*"
+            putExtra(Intent.EXTRA_STREAM, fileInfo.uri)
+            putExtra(Intent.EXTRA_TEXT, message)
+            clipData = ClipData.newUri(context.contentResolver, fileInfo.displayName, fileInfo.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        // Try targeting WhatsApp directly first so the photo & quote go straight to the shop chat
+        val waIntent = Intent(shareIntent).apply {
+            setPackage("com.whatsapp")
+        }
+        val launchedWhatsApp = runCatching {
+            context.startActivity(waIntent)
+            true
+        }.getOrDefault(false)
+        if (!launchedWhatsApp) {
+            val chooser = Intent.createChooser(shareIntent, "Send photo & quote to ${ShopInfo.BUSINESS_NAME}").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        }
         true
     }.getOrDefault(false)
 

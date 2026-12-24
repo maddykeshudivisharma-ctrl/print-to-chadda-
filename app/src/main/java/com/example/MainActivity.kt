@@ -172,8 +172,30 @@ fun PrintToChaddaApp(
             config = state.orderConfig,
             breakdown = state.quoteBreakdown
         )
-        if (!IntentHelper.openWhatsApp(context, msg)) {
+        val attached = state.orderConfig.uploadedFile
+        val ok = if (attached != null) {
+            IntentHelper.shareFileAndQuote(context, attached, msg)
+        } else {
+            IntentHelper.openWhatsApp(context, msg)
+        }
+        if (!ok) {
             showMessage("Unable to open WhatsApp link on this device.")
+        }
+    }
+
+    val handleSendFileWhatsApp: () -> Unit = {
+        val attached = state.orderConfig.uploadedFile
+        val msg = QuoteEngine.formatSingleOrderMessage(
+            service = state.activeService,
+            config = state.orderConfig,
+            breakdown = state.quoteBreakdown
+        )
+        if (attached != null) {
+            if (!IntentHelper.shareFileAndQuote(context, attached, msg)) {
+                showMessage("Unable to share photo on this device.")
+            }
+        } else {
+            handleOrderWhatsApp()
         }
     }
 
@@ -373,6 +395,11 @@ fun PrintToChaddaApp(
                                 onSelectCategoryFilter = viewModel::selectOrderCategoryFilter,
                                 onSelectService = viewModel::selectOrderService,
                                 onSelectSize = viewModel::selectSize,
+                                onSetUseCustomSize = viewModel::setUseCustomSize,
+                                onUpdateCustomWidth = viewModel::updateCustomWidth,
+                                onUpdateCustomHeight = viewModel::updateCustomHeight,
+                                onSetCustomSizeUnit = viewModel::setCustomSizeUnit,
+                                onApplyCustomSizeFromEditor = viewModel::applyCustomSizeFromEditor,
                                 onSelectMaterial = viewModel::selectMaterial,
                                 onSelectColorMode = viewModel::selectColorMode,
                                 onSetDoubleSided = viewModel::setDoubleSided,
@@ -391,6 +418,7 @@ fun PrintToChaddaApp(
                                 },
                                 onCopyQuote = handleCopyQuote,
                                 onOrderWhatsApp = handleOrderWhatsApp,
+                                onSendFileWhatsApp = handleSendFileWhatsApp,
                                 onCallClick = handleCall
                             )
                             AppTab.ABOUT -> AboutScreen(

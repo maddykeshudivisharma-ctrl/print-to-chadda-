@@ -13,8 +13,18 @@ object QuoteEngine {
     const val EXPRESS_MULTIPLIER = 0.25
 
     fun calculate(service: PrintService, config: OrderConfigState): QuoteBreakdown {
-        val sizeOption = service.sizes.firstOrNull { it.label == config.selectedSize }
-            ?: service.sizes.first()
+        val sizeMultiplier = if (config.useCustomSize) {
+            val w = config.customWidthText.toFloatOrNull()?.coerceIn(0.5f, 20000f) ?: 8f
+            val h = config.customHeightText.toFloatOrNull()?.coerceIn(0.5f, 20000f) ?: 12f
+            val wIn = w * config.customSizeUnit.toInches
+            val hIn = h * config.customSizeUnit.toInches
+            val areaSqIn = (wIn * hIn).coerceAtLeast(1f)
+            // Scale relative to standard A4 area (8.3 x 11.7 ≈ 97 sq.in), gently clamped
+            (areaSqIn / 97f).toDouble().coerceIn(0.6, 8.0)
+        } else {
+            (service.sizes.firstOrNull { it.label == config.selectedSize }
+                ?: service.sizes.first()).priceMultiplier
+        }
         val materialOption = service.materials.firstOrNull { it.label == config.selectedMaterial }
             ?: service.materials.first()
         val colorOption = service.colorModes.firstOrNull { it.label == config.selectedColorMode }
@@ -27,7 +37,7 @@ object QuoteEngine {
         }
 
         val unitPrice = ((service.baseUnitPrice *
-            sizeOption.priceMultiplier *
+            sizeMultiplier *
             colorOption.priceMultiplier *
             sideFactor) + materialOption.priceDeltaPerUnit).coerceAtLeast(1.0)
 
@@ -95,7 +105,12 @@ object QuoteEngine {
         appendLine()
         appendLine("• Service: ${service.name}")
         appendLine("• Category: ${service.category.title}")
-        if (config.selectedSize.isNotBlank()) appendLine("• Size: ${config.selectedSize}")
+        val sizeLabel = if (config.useCustomSize) {
+            "Custom: ${config.customWidthText.ifBlank { "?" }} × ${config.customHeightText.ifBlank { "?" }} ${config.customSizeUnit.symbol}"
+        } else {
+            config.selectedSize
+        }
+        if (sizeLabel.isNotBlank()) appendLine("• Size: $sizeLabel")
         if (config.selectedMaterial.isNotBlank()) appendLine("• Material / GSM: ${config.selectedMaterial}")
         if (config.selectedColorMode.isNotBlank()) appendLine("• Color Mode: ${config.selectedColorMode}")
         if (service.supportsDoubleSided) {

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.SupportAgent
@@ -238,6 +239,59 @@ fun HomeScreen(
             // Bulk Discount Ticker
             item {
                 OfferTickerBanner(onBuildQuoteClick = onOpenOrderBuilder)
+            }
+
+            // Quick Camera Print Banner
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenOrderBuilder)
+                        .testTag("home_camera_print_banner"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = VibrantMagentaSoft,
+                    border = BorderStroke(1.dp, VibrantMagenta.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(VibrantMagenta),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CameraAlt,
+                                contentDescription = "Click photo to print",
+                                tint = SurfaceWhite,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Click Photo & Send to Print",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = DeepNavy
+                            )
+                            Text(
+                                text = "Snap a document or photo with your camera & share to WhatsApp",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedText
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = "Open camera quote",
+                            tint = VibrantMagenta,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
 
             // Visual Studio Showcase Cards (Photo, Stationery, Merch)

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.example.data.PrintCatalogRepository
 import com.example.data.QuoteEngine
 import com.example.model.AppTab
+import com.example.model.CustomSizeUnit
 import com.example.model.FulfillmentMode
 import com.example.model.OrderConfigState
 import com.example.model.PrintCategory
@@ -137,7 +138,51 @@ class PrintShopViewModel : ViewModel() {
     }
 
     fun selectSize(size: String) {
-        _uiState.update { it.copy(orderConfig = it.orderConfig.copy(selectedSize = size)) }
+        _uiState.update {
+            it.copy(
+                orderConfig = it.orderConfig.copy(
+                    selectedSize = size,
+                    useCustomSize = false
+                )
+            )
+        }
+    }
+
+    fun setUseCustomSize(enabled: Boolean) {
+        _uiState.update { it.copy(orderConfig = it.orderConfig.copy(useCustomSize = enabled)) }
+    }
+
+    fun updateCustomWidth(value: String) {
+        val clean = value.filter { it.isDigit() || it == '.' }.take(7)
+        _uiState.update {
+            it.copy(orderConfig = it.orderConfig.copy(customWidthText = clean, useCustomSize = true))
+        }
+    }
+
+    fun updateCustomHeight(value: String) {
+        val clean = value.filter { it.isDigit() || it == '.' }.take(7)
+        _uiState.update {
+            it.copy(orderConfig = it.orderConfig.copy(customHeightText = clean, useCustomSize = true))
+        }
+    }
+
+    fun setCustomSizeUnit(unit: CustomSizeUnit) {
+        _uiState.update {
+            it.copy(orderConfig = it.orderConfig.copy(customSizeUnit = unit, useCustomSize = true))
+        }
+    }
+
+    fun applyCustomSizeFromEditor(widthText: String, heightText: String, unit: CustomSizeUnit) {
+        _uiState.update {
+            it.copy(
+                orderConfig = it.orderConfig.copy(
+                    useCustomSize = true,
+                    customWidthText = widthText,
+                    customHeightText = heightText,
+                    customSizeUnit = unit
+                )
+            )
+        }
     }
 
     fun selectMaterial(material: String) {
@@ -206,7 +251,11 @@ class PrintShopViewModel : ViewModel() {
                 .filter { it.id in config.selectedFinishingIds }
                 .joinToString(", ") { it.label }
             val parts = buildList {
-                if (config.selectedSize.isNotBlank()) add(config.selectedSize)
+                if (config.useCustomSize) {
+                    add("Custom ${config.customWidthText}×${config.customHeightText} ${config.customSizeUnit.symbol}")
+                } else if (config.selectedSize.isNotBlank()) {
+                    add(config.selectedSize)
+                }
                 if (config.selectedMaterial.isNotBlank()) add(config.selectedMaterial)
                 if (config.selectedColorMode.isNotBlank()) add(config.selectedColorMode)
                 if (service.supportsDoubleSided) add(if (config.isDoubleSided) "Double-Sided" else "Single-Sided")

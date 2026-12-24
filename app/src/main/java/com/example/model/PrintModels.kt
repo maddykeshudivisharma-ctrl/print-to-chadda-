@@ -88,11 +88,22 @@ enum class FulfillmentMode(val label: String) {
     LOCAL_DELIVERY("Local Delivery (Ghaziabad / NCR)")
 }
 
+enum class CustomSizeUnit(val symbol: String, val toInches: Float) {
+    INCHES("in", 1f),
+    CM("cm", 1f / 2.54f),
+    MM("mm", 1f / 25.4f),
+    PX("px", 1f / 300f)
+}
+
 @Immutable
 data class OrderConfigState(
     val selectedCategoryFilter: PrintCategory? = null,
     val selectedServiceId: String = "bw_color_photostat",
     val selectedSize: String = "",
+    val useCustomSize: Boolean = false,
+    val customWidthText: String = "8",
+    val customHeightText: String = "12",
+    val customSizeUnit: CustomSizeUnit = CustomSizeUnit.INCHES,
     val selectedMaterial: String = "",
     val selectedColorMode: String = "",
     val isDoubleSided: Boolean = false,
